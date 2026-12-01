@@ -1,9 +1,9 @@
 {
   "name": "w-docx-split",
-  "version": "1.0.74",
+  "version": "1.0.75",
   "main": "dist/w-docx-split.umd.js",
   "dependencies": {
-    "wsemi": "^1.9.92"
+    "wsemi": "^1.9.93"
   },
   "devDependencies": {
     "w-package-tools": "^1.1.33"
