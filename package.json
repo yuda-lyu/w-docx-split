@@ -1,12 +1,12 @@
 {
   "name": "w-docx-split",
-  "version": "1.0.76",
+  "version": "1.0.77",
   "main": "dist/w-docx-split.umd.js",
   "dependencies": {
-    "wsemi": "^1.9.94"
+    "wsemi": "^1.9.95"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.33"
+    "w-package-tools": "^1.1.34"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
