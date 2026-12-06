@@ -51,7 +51,35 @@ test()
     })
 ```
 
+## 輸入參數
+
+`WDocxSplit(fpIn, strSep, fdOut, opt)` 之所有檢查於呼叫當下完成，先於建立資料夾、下載與起分割程式；不通過即 reject 說明字串（只含參數名與規則，不含傳入之值）。相對路徑以呼叫當下之工作目錄固定為絕對路徑。
+
+| 參數 | 接受 | 不通過時之字串 |
+|---|---|---|
+| `fpIn` | 非空白字串，指向既存之檔案（連結不算） | `invalid fpIn: must be a non-empty string`（或 `… non-blank string`、`… must not contain a NUL character`）；`invalid fpIn: must be an existing file` |
+| `strSep` | 非空字串（可為純空白） | `invalid strSep: must be a non-empty string` |
+| `fdOut` | 非空白字串，資料夾路徑：尾端分隔字元、`.`、`..` 可用；根以下各段須為合法之 Windows 檔名（尾端非點或空白，不含 `<>:"|?*` 與控制字元，非保留裝置名如 `nul`）；不得為裝置命名空間寫法（`\\.\…`；`\\?\` 起首而非磁碟或 UNC 者，如磁碟區 GUID） | 空值訊息同上；`invalid fdOut: must be a folder path` |
+| `fdOut` | 不得為 `fpIn` 或位於 `fpIn` 之下 | `invalid fdOut: must not be fpIn or a path under it` |
+| `fdOut` | 不存在（自動建立）或既存之資料夾（指向資料夾之 junction 可用；符號連結因判定跟隨連結而同理，未實測） | `invalid fdOut: must be a folder or not exist` |
+| `fdOut` | 既存時須可列舉其內容 | `invalid fdOut: must be a readable folder` |
+| `fdOut` | 本次之輸出檔不得覆寫 `fpIn`（見下） | `invalid fdOut: must not be where an output file would overwrite fpIn` |
+| `opt.padZero` | 整數或值為整數之數字字串（如 `'3'`、`'3.0'`），0～250（輸出檔名主幹之補零寬度）；非整數、超出範圍或 `opt` 非一般物件者視為未給（不補零） | — |
+
+- **輸出不得毀輸入**：`fdOut` 內已有「檔名為本次輸出命名」（`1.docx`…，`padZero` 為正整數時為依位數補 0 之 `001.docx`…）之項目且**即為 `fpIn`** 時拒收。以檔案身分（裝置與檔案識別碼）判定，故經不同寫法指向同一檔者（大小寫、`.`／`..`、相對路徑、`\\?\`、UNC 管理分享如 `\\localhost\C$\…`、junction、硬連結、8.3 短名）一併判出；檔案符號連結因判定跟隨連結而同理涵蓋（本機無權限建立，未實測）。總份數於分割前未知，故合於命名者即拒（即使份數不足以寫到它）。限制：檔案系統不提供檔案識別碼者無法判定；判定在呼叫當下，其後 `fdOut` 內容之變動不再判。
+- **同名覆寫**：`fdOut` 內同名之既存分割檔會被覆寫，其他檔案保留（不清空資料夾）。同名檔為唯讀或正被其他程式開著時，分割回報 `[E_SPLIT_FAILED] …`，該檔不被覆寫，但此前已寫出之份數保留。
+- `fdOut` 建立失敗時 reject `Error`，`message` 固定為 `failed to create the output folder`，系統錯誤碼（如 `ENOENT`、`EPERM`）在 `code`。
+
 ## Breaking changes
+
+### 入口檢測與輸出保護（下一版）
+
+- 參數檢測之訊息改為固定詞彙、不回顯傳入之值：原 `fpIn[…] does not exist`、`strSep[…] is not an effective string`，現為〈輸入參數〉表列之字串。以字串比對舊訊息者請改。
+- `fdOut` 改為入口檢測：原 `''` 時分割檔寫進**工作目錄**並回 `'ok'`、未給時以 `TypeError` 物件 reject；現 `''`、純空白、未給、非字串皆 reject 說明字串。
+- 新增拒收：`fdOut` 之任一段為 Windows 會改寫或保留之名稱（原例如 `out.` 時，Node 建立字面之 `out.` 而 Word 寫入既有之 `out`，覆寫其中同名檔）或裝置命名空間寫法；`fdOut` 為 `fpIn` 或其下、既存之非資料夾；`fdOut` 無法列舉。
+- 新增拒收：本次之輸出會覆寫 `fpIn`（見〈輸入參數〉）。原行為：`fpIn` 或 `fdOut` 以 UNC 管理分享寫法給時回 `'ok'`，而**輸入檔被分割內容覆寫**（或撞名之那一份遺失）；其他寫法由 Word 拒絕、回 `[E_SPLIT_FAILED]`，但此前之份數已寫出；`fdOut` 內合於命名之 `fpIn` 若超出實際份數，原本可成功，現亦拒收。
+- `opt.padZero`：整數字串（如 `'3'`）原本靜默不補零，現補零；超過 250 者（原本整個分割失敗：實測 251 時 Word 回「字串超過 255 個字元」）、`1e20`（原本分割器回報 `Python int too large to convert to C ssize_t`）、`'0x10'` 等視為未給，現照常分割而不補零。`opt` 非一般物件（類別實例、陣列等）者，其 `padZero` 不再讀取。
+- `fdOut` 建立失敗原本被忽略（其後以 `[E_SPLIT_FAILED]` 收場），現 reject `Error('failed to create the output folder')`。
 
 ### 分割失敗改為 reject（下一版）
 

@@ -2,6 +2,17 @@
 
 本檔為執行工作時特有之累積經驗,留給後續之嘗試、執行與判斷,由agent自行編列、擴充與維護.過長時抽出舊者為`experience_<年月日>.md`,並於本檔註明何時抽出.
 
+## 入口檢測與輸出保護(2026-12-06,第 916 項)
+
+- **Word 不能代替呼叫端檢查「輸出不得為輸入」**(真 Word 實測,Word 16):輸出路徑與開啟中之輸入檔同一寫法(含大小寫、junction、8.3 短資料夾名)時 Word 拒絕(`-2146823135`/`-2146822932`),8.3 短檔名與硬連結則因唯讀開啟而拒;**但以 UNC 管理分享(`\\localhost\C$\…`、`\\127.0.0.1\C$\…`)給 `fpIn` 時,`SaveAs2` 回成功而覆寫輸入檔;給 `fdOut` 時回成功、撞名之那一份靜默遺失**.且 Word 拒絕發生在寫到該份時,此前之份數已寫出.
+- 辨識別名用 `fs.statSync(fp, { bigint: true })` 之 `dev:ino`:junction、硬連結、大小寫、`\\?\`、各種 UNC 管理分享寫法實測皆與本機路徑相同.路徑字串比對(`isPathInside`)擋不到 UNC.
+- **尾端點之資料夾**:`fdOut` 為 `out.` 時 Node 建字面之 `out.`,Word(Win32 正規化)寫進既有之 `out`——檢查之夾非寫入之夾,故入口拒「Windows 會改寫之段名」.
+- `fsIsFolder`/`fsCreateFolder`(wsemi)只認實體資料夾,junction 型 `fdOut` 原本可用,改嚴格時須以跟隨連結之 `statSync().isDirectory()` 判定,否則回歸.
+- 「可寫而不可列舉」之資料夾(`icacls <夾> /deny <帳號>:(RD)`)確實存在:`readdirSync` 為 `EPERM` 而仍可寫新檔;撞名檢查無法列舉時拒收.
+- **不需 Word 測 `WDocxSplit()` 全流程**:`test/tools/fakeSplitter.mjs` 以內建 `csc.exe` 編替身 `splitDocx.exe`,建模擬安裝夾(複製 `src/*.mjs`、改寫 `bin/manifest.json` 之 sha256/大小)＋本機鏡像,`ensureBins` 即取替身;替身記錄收到之 JSON,可斷言交給 exe 之值(型別與絕對路徑).替身一律直接寫出(不像 Word 會拒絕),故它只驗入口與交付值;「現行是否覆寫」須以真 Word 實測.
+- 取 8.3 短路徑以 PowerShell 之 `Scripting.FileSystemObject` 並設 `[Console]::OutputEncoding` 為 UTF-8(經 `cmd` 取得者中文路徑成亂碼),使用前先確認存在.
+- 變異曾存活:撞名檢查改用原始 `opt.padZero`——只有「原值與轉換值不同」(251、`'0x3'`)之案抓得到;檢查所用之值與交下游之值是否同一,須有此類案.
+
 ## 外部執行檔改制式規格(2026-10-28,bin-docxsplit)
 
 - 範本來源: 主控任務 20261028054319 `agent-out/wsemi-run04-修正報告.md` §8 與第 1 批同類套件(w-html2docx、w-docx2html、w-process-status);規則見 `sgud/rule/rulebook.md` R-BIN-DOCXSPLIT-01.

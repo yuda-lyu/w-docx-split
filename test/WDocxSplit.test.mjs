@@ -381,11 +381,11 @@ describe('WDocxSplit', function() {
             assert.strict.equal(fs.existsSync(path.join(fdt, 'out-off', '001.docx')), false)
         })
 
-        it('keeps the existing string rejections of the argument checks (unchanged behavior)', async function() {
+        it('rejects the argument checks with fixed strings that do not echo the values, before any network access (V19, K9)', async function() {
             let err = await WDocxSplit('./test/not-exist.docx', strSep, path.join(fdt, 'out-arg'), opt).then(() => null).catch((e) => e)
-            assert.strict.equal(err, `fpIn[./test/not-exist.docx] does not exist`)
+            assert.strict.equal(err, 'invalid fpIn: must be an existing file')
             err = await WDocxSplit(fpIn, '', path.join(fdt, 'out-arg'), opt).then(() => null).catch((e) => e)
-            assert.strict.equal(err, `strSep[] is not an effective string`)
+            assert.strict.equal(err, 'invalid strSep: must be a non-empty string')
             assert.strict.deepStrictEqual(fetchCalls, [])
         })
 
@@ -404,7 +404,7 @@ describe('WDocxSplit Word instance isolation', function() {
     //規格: 主控排程第408項(ds408, 2026-11-10, 源自使用端之調查; 範本為w-html2docx之hd408與w-docx2html之dh408): 分割器每次另開獨立之Word實例(DispatchEx), 只結束本行程所開者, 輸入檔以唯讀開啟
     //  ①他行程已開之Word(含其未存內容)不被借用, 不被結束; ②兩行程並行分割(甲進行中乙完整分割完、同一輸入檔同時與錯開1.5秒)皆成功;
     //  ③例外路徑(輸出路徑無效, 輸入檔不存在, 輸入檔非docx)亦只結束自己之實例且不殘留WINWORD; ④本行程之實例被他行程(舊寫法Dispatch)連上並開文件時, 分割完不結束該實例;
-    //  ⑤輸出路徑即輸入檔時照改前行為(同一錯誤, 輸入檔不變)
+    //  ⑤輸出路徑即輸入檔: 分割器(exe)照改前行為(同一錯誤, 輸入檔不變); WDocxSplit於入口即拒(主控排程第916項, 帳本R-INPUT-02), 不起Word
     //  輸入為docx, 無http資源可扣住分割: 以大量段落之docx使分割持續十餘秒(逐段落經COM掃描與拷貝), 並以可觀察條件同步(分割器之WINWORD出現; 借用者見到實例內文件數達1=輸入檔已開啟)
     //  他行程之Word以PowerShell經COM扮演(見tools/wordInstance.mjs), 一律隱藏; 本組須在無其他Word時執行(見before)
 
@@ -769,22 +769,31 @@ describe('WDocxSplit Word instance isolation', function() {
         await assertNoVisible(iw)
     })
 
-    it('⑤輸出路徑即輸入檔(輸入檔為輸出夾內之001.docx)時照改前行為: Word拒絕與開啟文件同名之儲存而回報錯誤, 輸入檔不變, 不殘留WINWORD', async function() {
+    it('⑤輸出路徑即輸入檔(輸入檔為輸出夾內之001.docx): 分割器照改前行為(Word拒絕與開啟文件同名之儲存而回報錯誤, 輸入檔不變), WDocxSplit於入口即拒而不起Word, 不殘留WINWORD', async function() {
         this.timeout(180000)
         let iw = watch.lines.length
 
-        //規格(不得改變分割之輸出與對外API): 改前以Dispatch開啟之輸入檔與輸出為同一路徑時, Word回報-2146823135(無法給一個與開啟文件相同的檔名), WDocxSplit以[E_SPLIT_FAILED]reject; 唯讀開啟時同一錯誤(例外為保留改前語意, 於本機不可觀察)
         let fdS = path.join(fdOut, 'same')
         let fpS = genSplit('same-src', 'MarkSame', 3)
         fs.mkdirSync(fdS, { recursive: true })
         let fpIn = path.join(fdS, '001.docx')
         fs.copyFileSync(fpS, fpIn)
         let bytes = fs.readFileSync(fpIn)
-        let err = await WDocxSplit(fpIn, sep, fdS, { padZero: 3 }).then(() => null).catch((e) => String(e))
-        assert.strict.deepEqual(true, typeof err === 'string' && err.startsWith('[E_SPLIT_FAILED] ') && err.includes('-2146823135'), String(err))
+
+        //規格(srcPython不動, R-WORD-04之可寫例外): 直接呼叫分割器時, Word回報-2146823135(無法給一個與開啟文件相同的檔名), 輸入檔不變, 無其他輸出
+        let rb = runExe({ fpIn, strSep: sep, fdOut: fdS, padZero: 3 })
+        assert.strict.deepEqual(true, rb.out.startsWith('error: ') && rb.out.includes('-2146823135'), `${rb.status} ${rb.out} ${rb.err}`)
         assert.strict.deepEqual(true, fs.readFileSync(fpIn).equals(bytes))
         assert.strict.deepEqual(['001.docx'], fs.readdirSync(fdS))
         assert.strict.deepEqual([], await waitWordGone(newPids()))
+
+        //規格R-INPUT-02: WDocxSplit於入口即拒, 未起任何WINWORD
+        let before = wordPids()
+        let err = await WDocxSplit(fpIn, sep, fdS, { padZero: 3 }).then(() => null).catch((e) => e)
+        assert.strict.equal(err, 'invalid fdOut: must not be where an output file would overwrite fpIn')
+        assert.strict.deepEqual(wordPids(), before)
+        assert.strict.deepEqual(true, fs.readFileSync(fpIn).equals(bytes))
+        assert.strict.deepEqual(['001.docx'], fs.readdirSync(fdS))
         await assertNoVisible(iw)
     })
 
