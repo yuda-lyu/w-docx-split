@@ -1,12 +1,13 @@
 {
   "name": "w-docx-split",
-  "version": "1.0.81",
+  "version": "1.0.82",
+  "description": "以Word依分隔字串把docx分割為多個檔之Windows工具",
   "main": "dist/w-docx-split.umd.js",
   "dependencies": {
-    "wsemi": "^1.9.106"
+    "wsemi": "^1.9.107"
   },
   "devDependencies": {
-    "w-package-tools": "^1.1.36"
+    "w-package-tools": "^1.1.37"
   },
   "scripts": {
     "test": "mocha --parallel \"test/*.test.mjs\" --timeout 180000",
@@ -23,7 +24,10 @@
     "docx",
     "split",
     "windows",
-    "nodejs"
+    "nodejs",
+    "word",
+    "docx分割",
+    "文件分割"
   ],
   "author": "yuda-lyu(semisphere)",
   "license": "MIT"

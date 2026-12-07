@@ -8,8 +8,25 @@ A tool for split docx.
 [![npm download](https://img.shields.io/npm/dm/w-docx-split.svg)](https://npmjs.org/package/w-docx-split) 
 [![jsdelivr download](https://img.shields.io/jsdelivr/npm/hm/w-docx-split.svg)](https://www.jsdelivr.com/package/npm/w-docx-split)
 
-## Documentation
-To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-docx-split/global.html).
+## 定位
+以Word依分隔字串把docx分割為多個檔之Windows工具
+
+## 何時用 / 不適用
+- 適用:一份 docx 以固定字串(如 `[systag:sepline]`)區隔多段內容,要拆成 `1.docx`、`2.docx`…多個檔(含該字串之段落為分界,本身不輸出)
+- 適用:拆出之各檔要保留原段落與文字格式
+- 不適用:非 Windows,或未安裝 Microsoft Word 之機器
+- 不適用:依頁數或章節標題等其他條件分割;各檔須沿用原文件之頁首頁尾或版面邊界者(各檔以 Word 新建之空白文件承接段落)
+- 不適用:轉為 pdf 或 html 請用 w-docx2pdf、w-docx2html;以模板套印產出 docx 請用 w-tmper-docx
+
+## API 一覽
+<!-- wpt:api:start files=WDocxSplit.mjs,ensureBins.mjs -->
+
+| 名稱 | 參數 | 說明 |
+| --- | --- | --- |
+| WDocxSplit | fpIn, strSep, fdOut, [opt], [opt.padZero] | 依照指定字串分割Docx檔 |
+| ensureBins | [opt] | 取得本套件之外部執行檔splitDocx.exe: 首次使用時下載(或自鏡像取得)並以bin/manifest.json之SHA-256與大小校驗, 之後自快取取得(亦校驗) |
+
+<!-- wpt:api:end -->
 
 ## Core
 > `w-docx-split` is based on the `win32com` in `python`, and only run in `Windows`.
@@ -43,6 +60,25 @@ async function test() {
     // => ok
 
     w.fsDeleteFolder(fdOut)
+
+}
+test()
+    .catch((err) => {
+        console.log('catch', err)
+    })
+```
+
+## 用法
+前置條件:Windows 且已安裝 Microsoft Word;`splitDocx.exe` 於首次分割時自動下載,離線部署見〈外部執行檔〉.下例把 `./in.docx` 依 `[systag:sepline]` 拆成 `./out/001.docx`、`./out/002.docx`…
+
+```js
+import WDocxSplit from 'w-docx-split'
+
+async function test() {
+
+    let r = await WDocxSplit('./in.docx', '[systag:sepline]', './out', { padZero: 3 })
+    console.log(r)
+    // => ok
 
 }
 test()
@@ -152,3 +188,6 @@ test()
         console.log('catch', err)
     })
 ```
+
+## Documentation
+To view documentation or get support, visit [docs](https://yuda-lyu.github.io/w-docx-split/global.html).
