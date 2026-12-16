@@ -36,4 +36,5 @@
   5. `toolg/gDistRollup.mjs` 有既有未使用之 `getFiles` import(eslint `no-unused-vars`),依規範只提出、未刪.
 - 最近一次驗證(2026-11-02,pk-docx-split,npm 包檢查依 2026-11-02 裁示 A 改斷言): `npm test` 49 passing(修前 48 passing + 1 failing: 舊斷言要求 `sgud/` 不入包);變異 6 式皆殺(假 `.exe`、假 `.dll`、排除 `sgud`、排除 `test/tools`、移除 `CLAUDE*.md` 規則、移除 `tmp` 規則),還原後 `.npmignore` 與測試檔 sha256 與變異前相同;報告見主控任務 20261102182000 `agent-out/pk-docx-split-修正報告.md`.
 - 前前次驗證(2026-10-31,docxsplit): `npm test` 49 passing(4 檔: `unit-binManifest`、`unit-judgeSplitOutput`、`api-ensureBins`、`WDocxSplit`);修前紅(非 docx、損毀 docx 回 `'ok'`)、本輪變異 15 式皆殺(對照組全綠);wsemi 1.9.33;報告見主控任務 20261031065406 `agent-out/docxsplit-修正報告.md`.
+- 現況(2026-12-15,wsemi 1.9.114;未發布): `src/ensureBins.mjs` 只把使用端之 `opt` 以 `callerOpt` 交給 wsemi `fsEnsureBins`,由 wsemi 一處檢測(非一般物件或不可讀即以 `E_ARG` 拒收,只取自有屬性、每鍵讀一次,不收 `pkgRoot`、`floatingManifestUrl`),本套件不自行解構.測試 `test/unit-ensureBinsOpt.test.mjs`(4 案).
 - 前次驗證(2026-10-28): `npm test` 35 passing;bin-docxsplit 變異 37 式皆殺;報告見主控任務 20261028054319 `agent-out/bin-docxsplit-修正報告.md`.
