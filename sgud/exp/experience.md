@@ -57,3 +57,8 @@
 - **模擬夾不能通過「釘選提交位元組」案**:`unit-binManifest` 之「pin a commit whose bin/splitDocx.exe bytes equal the manifest」取 `manifest.commit` 內之 `git show` 位元組比對清單與實檔;模擬夾(新 exe＋改寫清單 sha256/大小、提交雜湊仍為舊值)下舊提交內為舊 exe,此案必紅,待主控提交新 exe 並以 `genBinManifest --commit <新提交>` 重產後才轉綠.不在模擬夾內自建提交(禁止 git commit);報告逐條列出此預期紅.
 - 測試之 `mocha --grep` 排除單案:`--grep "(?=.*Word instance isolation)(?!.*1\.5)"`(②b 標題含 `1.5`,ASCII 即可);經 Git Bash 傳遞時勿以 `/` 起首.模擬夾(複製 repo 追蹤檔至 `./tmp/<任務>/rc/`,換入新 exe 並改寫清單)以包裝腳本內之 `spawnSync` 參數陣列(不經 shell)執行 mocha,模組自上層 `node_modules` 解析;取鎖仍以 repo 根為 `--cwd`(包裝腳本由 repo 根經 `quiet-run --lock` 執行).
 - wsemi 1.9.64 起 `E_OFFLINE_MISSING` 之訊息只列檔名並指向「this error 之 `missing` 欄位」,但 `WDocxSplit()` 以字串 reject、無此欄位,透傳會誤導,故該碼之字串由包裝自組(只含檔名與「呼叫 `ensureBins()` 讀 `err.missing[]`」);測試改驗 `err.missing[]` 欄位(`name`、`sha256`、`size`、`cachePath`、`mirrorPath`)與「訊息不含 sha256、路徑」,字串案另於同環境呼叫 `WDocxSplit.ensureBins()` 驗其 `err.missing[0].cachePath`;包裝之 3 式變異(字串夾帶快取路徑、改回透傳、漏檔名)皆被 T6 字串案殺.
+
+## 可見視窗看門狗改為連續可見才結束(2026-12-22)
+
+- 同族 w-html2docx 全套曾紅 1 次而單獨重跑全過,推斷(未重現)為看門狗於首次見到閃現之訊息框即結束正在轉檔之 Word.同族 w-docx2pdf 已於 2026-12-07 改為連續可見 5 秒才結束(R-WORD-07),本套件未同步;本日移植(函數逐字相同).
+- 同族套件共用之測試工具(`test/tools/wordInstance.mjs`)其一修正判準時,其餘各套件須一併移植,否則同一缺陷在他套件再出現.
